@@ -36,3 +36,7 @@ g++ -O2 -std=c++17 -o deepchess_classical engine.cpp
 ```
 
 Speed: about 3 to 4.4 million positions per second on one thread, depth 15 to 20 in 3 seconds.
+
+## In the browser
+
+The same `engine.cpp` compiles to WebAssembly (`bash web/build.sh`); under Emscripten it exposes a `uci_command` function instead of reading standard input. That build powers the [play online page](https://ss3642.github.io/Deep-Chess/).

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DeepChess</title>
+  <meta name="description" content="Play against DeepChess, a C++ alpha-beta chess engine compiled to WebAssembly, and watch it think in a live UCI console.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230b0f1a'/><text x='50' y='74' font-size='64' text-anchor='middle' fill='%2338e1c8'>&#9822;</text></svg>">
+  <link rel="stylesheet" href="vendor/cm-chessboard/assets/chessboard.css">
+  <link rel="stylesheet" href="vendor/cm-chessboard/assets/extensions/markers/markers.css">
+  <link rel="stylesheet" href="vendor/cm-chessboard/assets/extensions/arrows/arrows.css">
+  <link rel="stylesheet" href="vendor/cm-chessboard/assets/extensions/promotion-dialog/promotion-dialog.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="room">
+    <!-- left rail: brand, modes, controls -->
+    <aside class="rail">
+      <div class="brand">
+        <div class="mark">&#9822;</div>
+        <div>
+          <div class="name">DEEP<span>CHESS</span></div>
+          <div class="sub">Chess engine, running in your browser</div>
+        </div>
+      </div>
+
+      <div class="modes" role="tablist">
+        <button class="mode active" data-mode="play" role="tab">Play</button>
+        <button class="mode" data-mode="puzzle" role="tab">Puzzles</button>
+      </div>
+
+      <section class="pane" id="panePlay">
+        <div class="label">Your pieces</div>
+        <div class="sides">
+          <label class="side"><input type="radio" name="side" value="w" checked><span><b>&#9812;</b>White</span></label>
+          <label class="side"><input type="radio" name="side" value="b"><span><b>&#9818;</b>Black</span></label>
+          <label class="side"><input type="radio" name="side" value="r"><span><b>&#9812;&#9818;</b>Random</span></label>
+        </div>
+
+        <div class="label">Strength <em id="levelName">Club</em></div>
+        <input type="range" id="levelRange" min="1" max="5" step="1" value="3" aria-label="Engine strength">
+        <div class="ticks"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div>
+
+        <div class="label">Clock</div>
+        <select id="tcSel" aria-label="Time control">
+          <option value="0+0">No clock</option>
+          <option value="1+0">1 minute</option>
+          <option value="3+2">3 minutes + 2 seconds</option>
+          <option value="5+0" selected>5 minutes</option>
+          <option value="10+5">10 minutes + 5 seconds</option>
+        </select>
+
+        <button id="newBtn" class="go">New game</button>
+      </section>
+
+      <section class="pane hidden" id="panePuzzle">
+        <div class="label">Puzzle set <em id="streak">0 solved</em></div>
+        <select id="puzzleSel" aria-label="Puzzle set">
+          <option value="2">Mate in 2 (351 puzzles)</option>
+          <option value="3">Mate in 3 (489 puzzles)</option>
+          <option value="4">Mate in 4 (462 puzzles)</option>
+        </select>
+        <p class="hint">The positions behind the Week 3 mate solver. Find the forced mate; the engine plays the best defence.</p>
+        <button id="puzzleBtn" class="go">Next puzzle</button>
+      </section>
+
+      <div class="tools">
+        <button id="hintBtn">Hint</button>
+        <button id="undoBtn">Take back</button>
+        <button id="flipBtn">Flip board</button>
+        <button id="resignBtn">Resign</button>
+      </div>
+
+      <label class="switch">
+        <input type="checkbox" id="analysisChk">
+        <span class="track"><span class="knob"></span></span>
+        Show analysis
+      </label>
+
+      <nav class="links">
+        <a href="#about">How it works</a>
+        <a href="#downloads">Downloads</a>
+        <a href="https://github.com/SS3642/Deep-Chess" target="_blank" rel="noopener">Source</a>
+      </nav>
+    </aside>
+
+    <!-- centre: the board -->
+    <section class="stage">
+      <div class="frame">
+        <div id="board" class="board"></div>
+      </div>
+      <div class="balance" id="evalbar" title="Evaluation, White's point of view">
+        <div class="balance-fill" id="evalfill"></div>
+        <div class="balance-mid"></div>
+        <span class="balance-text" id="evaltext">0.00</span>
+      </div>
+      <div class="status" id="status">Loading engine...</div>
+    </section>
+
+    <!-- right: clock, console, moves -->
+    <aside class="deck">
+      <div class="chessclock">
+        <div class="face" id="faceB">
+          <span class="tag">BLACK</span>
+          <span class="time" id="clockB">--:--</span>
+          <span class="who" id="nameB">DeepChess</span>
+        </div>
+        <div class="face" id="faceW">
+          <span class="tag">WHITE</span>
+          <span class="time" id="clockW">--:--</span>
+          <span class="who" id="nameW">You</span>
+        </div>
+      </div>
+
+      <div class="console">
+        <div class="console-head">
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+          <span class="title">Engine output</span>
+          <span class="stat" id="infNps">-</span>
+        </div>
+        <div class="readout">
+          <div><small>depth</small><b id="infDepth">-</b></div>
+          <div><small>eval</small><b id="infEval">-</b></div>
+        </div>
+        <div class="pvline" id="infPv">-</div>
+        <pre class="log" id="log"></pre>
+      </div>
+
+      <div class="scoresheet">
+        <div class="sheet-head">
+          <span>Score sheet</span>
+          <button id="pgnBtn" class="ghost">Copy PGN</button>
+        </div>
+        <div class="sheet-body"><table class="moves"><tbody id="moveList"></tbody></table></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- below the fold -->
+  <section id="about" class="lower">
+    <h2><span>01</span> How it works</h2>
+    <div class="cols">
+      <div>
+        <p>This page runs the classical DeepChess engine from <a href="https://github.com/SS3642/Deep-Chess">Deep-Chess</a>. The very same <code>engine.cpp</code> that builds natively is compiled with Emscripten to WebAssembly and searches inside a web worker on your machine. The console is its real UCI output.</p>
+        <div class="chips">
+          <span>PVS + aspiration windows</span><span>transposition table</span><span>null move</span>
+          <span>late move reductions</span><span>quiescence</span><span>check extension</span>
+          <span>killers + history</span><span>MVV-LVA</span><span>PeSTO tapered eval</span>
+        </div>
+        <p>Ideas, ablation study and annotated games: <a href="https://github.com/SS3642/Deep-Chess/blob/master/report/Deep_Chess_Report.pdf">the 20 page report</a>.</p>
+      </div>
+      <div>
+        <table class="levels">
+          <tr><th>1</th><td>Beginner</td><td>depth 1, often a random move</td></tr>
+          <tr><th>2</th><td>Casual</td><td>depth 2, sometimes a random move</td></tr>
+          <tr><th>3</th><td>Club</td><td>depth 4</td></tr>
+          <tr><th>4</th><td>Strong</td><td>depth 7</td></tr>
+          <tr><th>5</th><td>Full</td><td>manages its own clock (2 s a move without one)</td></tr>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="downloads" class="lower">
+    <h2><span>02</span> Downloads</h2>
+    <p>Native UCI engines for any chess GUI. Each zip has the classical engine and the NNUE engine with its <code>net.bin</code>.</p>
+    <div class="dl">
+      <a href="downloads/deepchess-windows.zip"><b>Windows</b><small>64-bit, zip</small></a>
+      <a href="downloads/deepchess-linux.zip"><b>Linux</b><small>64-bit, zip</small></a>
+    </div>
+  </section>
+
+  <footer>
+    Board <a href="https://github.com/shaack/cm-chessboard">cm-chessboard</a> (MIT), rules <a href="https://github.com/jhlywa/chess.js">chess.js</a> (BSD-2), pieces by Cburnett (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>)
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

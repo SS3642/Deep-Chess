@@ -15,6 +15,10 @@ using namespace std;
 static const string ENGINE_NAME = "DeepChess 1.0";
 static const string ENGINE_AUTH = "Sanidhya";
 
+#ifndef DEFAULT_HASH_MB
+#define DEFAULT_HASH_MB 64
+#endif
+
 constexpr int MATE     = 32000;
 constexpr int MATE_IN  = MATE - 256;
 constexpr int INF      = 32001;
@@ -83,7 +87,7 @@ struct Engine {
     bool useTime = false;
     Move rootBest = Move::NO_MOVE;
 
-    Engine() { setHash(64); clearAll(); }
+    Engine() { setHash(DEFAULT_HASH_MB); clearAll(); }
 
     void setHash(int mb) {
         size_t bytes = (size_t)mb * 1024 * 1024;
@@ -421,42 +425,62 @@ static void parseGo(istringstream& is) {
     else cout << "bestmove " << uci::moveToUci(best) << "\n" << flush;
 }
 
+// Handle one line of UCI input. Returns false when the GUI asks the engine to quit.
+static bool handleCommand(const string& line) {
+    istringstream is(line);
+    string cmd; is >> cmd;
+    if (cmd == "uci") {
+        cout << "id name " << ENGINE_NAME << "\n";
+        cout << "id author " << ENGINE_AUTH << "\n";
+        cout << "option name Hash type spin default " << DEFAULT_HASH_MB << " min 1 max 4096\n";
+        cout << "option name Move Overhead type spin default 30 min 0 max 1000\n";
+        cout << "uciok\n" << flush;
+    } else if (cmd == "isready") {
+        cout << "readyok\n" << flush;
+    } else if (cmd == "setoption") {
+        string t, name; is >> t;
+        string key; is >> key;
+        string rest; getline(is, rest);
+        if (key == "Hash") {
+            int v = DEFAULT_HASH_MB; istringstream r(rest); string w;
+            while (r >> w) if (w == "value") { r >> v; }
+            eng.setHash(v);
+        }
+    } else if (cmd == "ucinewgame") {
+        eng.clearAll();
+        board.setFen(constants::STARTPOS);
+    } else if (cmd == "position") {
+        parsePosition(is);
+    } else if (cmd == "go") {
+        parseGo(is);
+    } else if (cmd == "quit") {
+        return false;
+    }
+    return true;
+}
+
+#ifdef __EMSCRIPTEN__
+// Browser build: the web page sends one UCI line at a time through this function.
+#include <emscripten/emscripten.h>
+static bool webReady = false;
+static void webInit() {
+    if (webReady) return;
+    initTables();
+    board.setFen(constants::STARTPOS);
+    webReady = true;
+}
+extern "C" EMSCRIPTEN_KEEPALIVE void uci_command(const char* line) { webInit(); handleCommand(line); }
+
+int main() { webInit(); return 0; }
+#else
 int main() {
     ios::sync_with_stdio(false);
     initTables();
     board.setFen(constants::STARTPOS);
 
     string line;
-    while (getline(cin, line)) {
-        istringstream is(line);
-        string cmd; is >> cmd;
-        if (cmd == "uci") {
-            cout << "id name " << ENGINE_NAME << "\n";
-            cout << "id author " << ENGINE_AUTH << "\n";
-            cout << "option name Hash type spin default 64 min 1 max 4096\n";
-            cout << "option name Move Overhead type spin default 30 min 0 max 1000\n";
-            cout << "uciok\n" << flush;
-        } else if (cmd == "isready") {
-            cout << "readyok\n" << flush;
-        } else if (cmd == "setoption") {
-            string t, name; is >> t;
-            string key; is >> key;
-            string rest; getline(is, rest);
-            if (key == "Hash") {
-                int v = 64; istringstream r(rest); string w;
-                while (r >> w) if (w == "value") { r >> v; }
-                eng.setHash(v);
-            }
-        } else if (cmd == "ucinewgame") {
-            eng.clearAll();
-            board.setFen(constants::STARTPOS);
-        } else if (cmd == "position") {
-            parsePosition(is);
-        } else if (cmd == "go") {
-            parseGo(is);
-        } else if (cmd == "quit") {
-            break;
-        }
-    }
+    while (getline(cin, line))
+        if (!handleCommand(line)) break;
     return 0;
 }
+#endif

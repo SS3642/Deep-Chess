@@ -13,6 +13,8 @@ Search, time management and UCI handling are unchanged, which makes the comparis
 
 $$y = b_1 + \sum_{h} W_1[h]\,\mathrm{CReLU}(a^{\text{stm}}_h) + \sum_{h} W_1[256 + h]\,\mathrm{CReLU}(a^{\text{opp}}_h), \qquad a = b_0 + \sum_{\text{active features } f} W_0[f]$$
 
+The network was trained by supervised learning on positions labelled with Stockfish evaluations; the trained weights are in `net.bin`.
+
 `net.bin` layout (little-endian): `int32 H, int32 IN, float W0[IN·H], float b0[H], float W1[2H], float b1`.
 The engine looks for `net.bin` in the working folder and then next to the executable; without it, it falls back to the PeSTO evaluation.
 

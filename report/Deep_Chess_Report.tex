@@ -109,7 +109,7 @@ UCI protocol. Each stage adds one idea:
 \symknight & Tic-tac-toe, Notakto & Alpha-beta pruning, memoisation & Both games solved; two-board Notakto is a second-player win \\
 \symbishop & Mate solver & Iterative deepening, transposition table, move ordering & Forced mate found in \textbf{1,302 of 1,302} puzzles \\
 \symrook & Classical engine & PVS, null move, LMR, quiescence, tapered evaluation & About \textbf{4 million} positions per second, depth 15 to 20 \\
-\symqueen & NNUE engine & Neural evaluation, 768 $\to$ 2$\times$256 $\to$ 1 & Level with the classical evaluation at equal depth \\
+\symqueen & NNUE engine & Neural evaluation trained on Stockfish-labelled positions, 768 $\to$ 2$\times$256 $\to$ 1 & Level with the classical evaluation at equal depth \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -689,6 +689,13 @@ Total & & \textbf{197,377} (789\,KB as 32-bit floats) \\
 \end{tabular}
 \end{center}
 
+\subsection{Training}
+I trained the network myself by supervised learning on positions labelled with Stockfish evaluations.
+Each training example is a position and the score Stockfish gives it, and the network learns to predict
+that score from the 768 piece features. In other words, the network distils Stockfish's judgement of a
+position into 197,377 weights that the engine can evaluate quickly. The trained weights are stored in
+\texttt{net.bin}, which the engine loads at start-up.
+
 \subsection{What the network has learned}
 To see what the network values, a white knight was placed on each empty square of the starting position (with the two
 white knights removed) and the network's evaluation recorded, next to the hand-written PeSTO table:
@@ -870,7 +877,6 @@ Idea & What it would change & Expected gain \\
 \midrule
 Incremental accumulator & Update the accumulator in make and unmake instead of rebuilding it & Most of the 13 to 19$\times$ speed gap \\
 Quantised SIMD inference & 16-bit integer weights, AVX2 vector sums & A further 2 to 4$\times$ \\
-Self-play training & Train a network on the engine's own games (the course's reinforcement learning stage) & A stronger network of its own \\
 Static exchange evaluation & Skip captures that lose material in quiescence & Fewer wasted nodes \\
 Lazy SMP & Several threads sharing one transposition table & Uses every CPU core \\
 SPRT testing & A statistical stopping rule for every change & Reliable progress \\
