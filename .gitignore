@@ -1,0 +1,26 @@
+# Build output
+build/
+*.exe
+*.out
+a.out
+
+# Python
+__pycache__/
+venv/
+.venv/
+policy_x.json
+policy_o.json
+
+# Windows download markers and OS clutter
+*:Zone.Identifier
+*Zone.Identifier
+.DS_Store
+Thumbs.db
+
+# LaTeX build files
+report/*.aux
+report/*.log
+report/*.out
+report/*.toc
+report/*.fls
+report/*.fdb_latexmk

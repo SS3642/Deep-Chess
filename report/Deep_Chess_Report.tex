@@ -1,0 +1,930 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.1cm,headheight=15pt]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage[table]{xcolor}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{multicol}
+\usepackage{chessboard}
+\usepackage{chessfss}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{forest}
+\usepackage[most]{tcolorbox}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[colorlinks=true,linkcolor=boardgreen!70!black,urlcolor=boardgreen!70!black]{hyperref}
+
+% ---------------------------------------------------------------- colours
+\definecolor{boardgreen}{HTML}{769656}
+\definecolor{boardcream}{HTML}{EEEED2}
+\definecolor{ink}{HTML}{191919}
+\definecolor{wood}{HTML}{8B5A2B}
+\definecolor{seablue}{HTML}{257DE0}
+\definecolor{ember}{HTML}{F47230}
+
+% ---------------------------------------------------------------- headings
+\titleformat{\section}{\Large\bfseries\color{ink}}{\colorbox{boardgreen}{\color{white}\strut\,\thesection\,}}{0.6em}{}[{\color{boardgreen}\titlerule[1.2pt]}]
+\titleformat{\subsection}{\large\bfseries\color{ink}}{\color{boardgreen}\thesubsection}{0.6em}{}
+\setlist{itemsep=2pt,topsep=4pt}
+\graphicspath{{figures/}}
+\setlength{\parskip}{3pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\color{boardgreen}\symknight\ \color{ink}\textsc{Deep Chess}}
+\rhead{\color{ink}\small\nouppercase{\leftmark}}
+\cfoot{\color{ink}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{boardgreen}\leaders\hrule height \headrulewidth\hfill}}
+
+% ---------------------------------------------------------------- boxes
+\newtcolorbox{idea}[1][]{enhanced,breakable,colback=boardcream!55,colframe=boardgreen,boxrule=0.8pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title={\symking\ Key idea#1}}
+\newtcolorbox{strategy}[1][]{enhanced,breakable,colback=wood!6,colframe=wood,boxrule=0.8pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title={\symrook\ Chess intuition#1}}
+\newtcolorbox{measured}[1][]{enhanced,breakable,colback=seablue!5,colframe=seablue!80!black,boxrule=0.8pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title={\symqueen\ Measured#1}}
+\newtcolorbox{codebox}[1][]{enhanced,breakable,colback=gray!4,colframe=gray!55,boxrule=0.6pt,arc=2pt,left=4pt,right=4pt,top=2pt,bottom=2pt,fonttitle=\bfseries\small,title={#1}}
+
+\lstset{basicstyle=\ttfamily\footnotesize,columns=fullflexible,keepspaces=true,showstringspaces=false,
+  keywordstyle=\color{boardgreen!70!black}\bfseries,commentstyle=\color{gray}\itshape,breaklines=true}
+
+% ---------------------------------------------------------------- board helpers
+\newcommand{\board}[2][]{\chessboard[setfen={#2},boardfontsize=15pt,labelfontsize=6.5pt,showmover=true,#1]}
+\newcommand{\smallboardfen}[2][]{\chessboard[setfen={#2},boardfontsize=12pt,labelfontsize=5.5pt,showmover=true,#1]}
+\newcommand{\K}{\symking}\newcommand{\Q}{\symqueen}\newcommand{\R}{\symrook}
+\newcommand{\B}{\symbishop}\newcommand{\N}{\symknight}
+
+\begin{document}
+
+% ================================================================ TITLE PAGE
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  \foreach \i in {0,...,15} {
+    \pgfmathtruncatemacro{\c}{mod(\i,2)}
+    \ifnum\c=0 \def\colA{boardgreen}\def\colB{boardcream}\else\def\colA{boardcream}\def\colB{boardgreen}\fi
+    \fill[\colA] ($(current page.north west)+(\i*1.3125cm,0)$) rectangle ++(1.3125cm,-0.65cm);
+    \fill[\colB] ($(current page.north west)+(\i*1.3125cm,-0.65cm)$) rectangle ++(1.3125cm,-0.65cm);
+    \fill[\colB] ($(current page.south west)+(\i*1.3125cm,0)$) rectangle ++(1.3125cm,0.65cm);
+    \fill[\colA] ($(current page.south west)+(\i*1.3125cm,0.65cm)$) rectangle ++(1.3125cm,0.65cm);
+  }
+\end{tikzpicture}
+\vspace*{1.3cm}
+\begin{center}
+{\fontsize{42}{48}\selectfont\bfseries\color{ink} Deep Chess}\\[10pt]
+{\Large\color{boardgreen!75!black} From game theory to an NNUE chess engine}\\[5pt]
+{\large\color{ink} A project handbook: ideas, strategies, code and measurements}\\[20pt]
+\chessboard[setfen={rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1},boardfontsize=26pt,labelfontsize=9pt,showmover=false,
+  pgfstyle=straightmove,arrow=to,linewidth=0.16em,color=boardgreen,markmoves={e2-e4}]\\[24pt]
+{\Large\bfseries Sanidhya Saraf}\\[5pt]
+{\large July 2026}\\[10pt]
+{\normalsize\url{https://github.com/SS3642/Deep-Chess}}
+\end{center}
+\vfill
+\begin{center}
+\begin{tabular}{ccccc}
+\N\ Mate solver & \B\ Search & \R\ Evaluation & \Q\ NNUE & \K\ UCI engine
+\end{tabular}
+\end{center}
+\vspace*{1.2cm}
+\end{titlepage}
+
+% ================================================================ SUMMARY + CONTENTS
+\section*{Summary}
+\markboth{Summary}{Summary}
+This handbook follows a chess engine from first principles to a program that plays complete games through the standard
+UCI protocol. Each stage adds one idea:
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}c l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+ & \textbf{Stage} & \textbf{Main idea} & \textbf{Headline result} \\
+\midrule
+\sympawn & Game theory & Backward induction, negamax & Linear time solution to a take-away game \\
+\symknight & Tic-tac-toe, Notakto & Alpha-beta pruning, memoisation & Both games solved; two-board Notakto is a second-player win \\
+\symbishop & Mate solver & Iterative deepening, transposition table, move ordering & Forced mate found in \textbf{1,302 of 1,302} puzzles \\
+\symrook & Classical engine & PVS, null move, LMR, quiescence, tapered evaluation & About \textbf{4 million} positions per second, depth 15 to 20 \\
+\symqueen & NNUE engine & Neural evaluation, 768 $\to$ 2$\times$256 $\to$ 1 & Level with the classical evaluation at equal depth \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Every technique is explained twice, as an algorithm and as chess intuition, next to the code that implements it.
+Every claim about speed or strength is backed by a measurement made for this report: puzzle benchmarks, an ablation
+study that switches each search technique off in turn, engine matches, and two annotated games.
+
+\tableofcontents
+\newpage
+
+% ================================================================ 1
+\section{The Shape of a Chess Engine}
+
+\subsection{Two halves: search and evaluation}
+A chess program answers one question: \emph{which move should I play?} It does so by imagining futures. The
+\textbf{search} builds a tree of possible continuations; the \textbf{evaluation} gives a number to the positions where the
+search stops looking. Everything in this project refines one of those two halves.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=boardgreen,very thick,rounded corners=3pt,fill=boardcream!60,minimum width=3.1cm,minimum height=1.05cm,align=center,font=\small},
+  arr/.style={-{Stealth[length=2.5mm]},thick,color=ink}]
+  \node[box] (gui) {Chess GUI\\\footnotesize(Cute Chess, Arena)};
+  \node[box,right=1.2cm of gui] (uci) {UCI loop\\\footnotesize commands, clock};
+  \node[box,right=1.2cm of uci] (search) {Search\\\footnotesize alpha-beta, PVS};
+  \node[box,below=1.0cm of search,xshift=-2.1cm] (eval) {Evaluation\\\footnotesize PeSTO or NNUE};
+  \node[box,below=1.0cm of search,xshift=2.1cm] (tt) {Transposition\\table};
+  \node[box,below=1.0cm of uci,xshift=-2.0cm] (lib) {Board and moves\\\footnotesize chess-library};
+  \draw[arr] (gui) -- node[above,font=\scriptsize]{text} (uci);
+  \draw[arr] (uci) -- node[above,font=\scriptsize]{\texttt{go}} (search);
+  \draw[arr] (search) -- (eval);
+  \draw[arr,<->] (search) -- (tt);
+  \draw[arr] (search.south west) to[bend left=12] (lib);
+\end{tikzpicture}
+\caption{How the parts fit. The GUI sends text commands; the engine searches and answers with \texttt{bestmove}.}
+\end{figure}
+
+\subsection{Board representation}
+The board and legal move generation come from \texttt{chess-library} (Disservin, MIT licence), one header shared by all
+three programs. It stores the position as \textbf{bitboards}: one 64-bit integer per piece type and colour, where bit
+$i$ is set if that piece stands on square $i$ (a1 $= 0$, h8 $= 63$). A question such as ``which squares does this
+knight attack?'' becomes a table lookup and a bitwise AND, so generating a move costs a few nanoseconds. A correct and
+fast move generator is a project of its own; reusing a tested one let this project concentrate on search and
+evaluation.
+
+\subsection{How strength is measured}
+Strength is measured in \textbf{Elo}. If engine A scores a fraction $s$ of the points against engine B, the logistic
+model gives
+\begin{equation}
+  \Delta_{\text{Elo}} = -400 \log_{10}\!\left(\frac{1}{s} - 1\right),
+\end{equation}
+so a 64\% score is about $+100$ Elo and a 91\% score about $+400$. Every match in this report plays 20 balanced
+openings twice, once with each colour, so neither side profits from a lucky opening.
+
+% ================================================================ 2
+\section{Stage 1: Game Theory Foundations}
+
+\subsection{Games as trees}
+Chess, tic-tac-toe and Notakto are \emph{finite two-player zero-sum games with perfect information}: both players see
+everything, the game always ends, and one player's gain is the other's loss. Such a game is a tree whose root is the
+current position, whose edges are moves and whose leaves are finished games.
+
+\begin{idea}[: backward induction]
+Label every leaf with its result. Then, working upwards, give each position the best value among its children
+\emph{for the player whose turn it is}. The value at the root is what both players can force with perfect play.
+\end{idea}
+
+Measuring every score from the point of view of the side to move turns minimax into the compact \textbf{negamax} form:
+\begin{equation}
+  v(s) = \max_{a \in A(s)} \bigl(-v(\mathrm{next}(s,a))\bigr), \qquad v(\text{terminal}) = \text{result for the side to move}.
+\end{equation}
+A position is as good for me as the position after my best move is bad for my opponent. Every search in this project,
+up to the final engine, is negamax.
+
+\subsection{Exercise: Pick 1 or 2 numbers}
+\textbf{The game.} An array $a_0, \dots, a_{n-1}$ lies on the table. Players alternately take the first one or the first
+two remaining numbers and add them to their score. Who wins with perfect play?
+
+A naive recursion tries both options at every turn: $O(2^n)$. But the only thing that matters about a position is
+\emph{where the remaining array starts}. Let $d_i$ be the best score difference (mover minus opponent) on the suffix
+starting at $i$:
+\begin{equation}
+  d_i = \max\bigl(\,a_i - d_{i+1},\;\; a_i + a_{i+1} - d_{i+2}\,\bigr), \qquad d_n = 0,\quad d_{n-1} = a_{n-1}.
+\end{equation}
+The minus sign is negamax again: after my move, the opponent becomes the mover on the shorter array.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{cccccl}
+\toprule
+$i$ & $a_i$ & take one: $a_i - d_{i+1}$ & take two: $a_i + a_{i+1} - d_{i+2}$ & $d_i$ & best choice \\
+\midrule
+4 & $-2$ & $-2$ & not possible & $-2$ & take one \\
+3 & 3 & $3-(-2) = 5$ & $3-2-0 = 1$ & 5 & take one \\
+2 & 7 & $7-5 = 2$ & $7+3-(-2) = 12$ & 12 & take two \\
+1 & $-10$ & $-10-12 = -22$ & $-10+7-5 = -8$ & $-8$ & take two \\
+0 & 4 & $4-(-8) = 12$ & $4-10-12 = -18$ & \textbf{12} & take one \\
+\bottomrule
+\end{tabular}
+\caption{The sample input $4,\,-10,\,7,\,3,\,-2$. Player 1 wins by 12 points by taking the 4 alone and leaving the
+opponent to deal with the $-10$.}
+\end{table}
+
+\begin{strategy}
+Taking more is not always better. Player 1 takes only the 4 so that the opponent faces the $-10$: they must take it,
+alone or together with the 7. \emph{Making the opponent move in a bad position} returns in chess as \textbf{zugzwang}
+(Section~\ref{sec:null}).
+\end{strategy}
+
+The solution runs in $O(n)$ time and passes all 15 autograder tests.
+
+% ================================================================ 3
+\section{Stage 2: Tic-Tac-Toe and Notakto}
+
+\subsection{Tic-tac-toe by backward induction}
+\texttt{q1.py} expands the whole game tree from the empty board and stores, for every history, the optimal action as a
+probability distribution with all its mass on the best move.
+
+\begin{measured}
+\begin{itemize}
+  \item Strategy tables for 180,361 histories where X moves and 114,417 where O moves.
+  \item Value of the empty board: $0$. Perfect play always draws.
+\end{itemize}
+\end{measured}
+
+The tree is small enough to enumerate, but the counts show the first inefficiency: many different \emph{histories} lead
+to the same \emph{board}. X in a corner, O in the centre, X in the opposite corner, and the same three moves in another
+order, give one position that is analysed twice.
+
+\subsection{Alpha-beta pruning}
+Backward induction looks at every leaf. Alpha-beta gets the same answer while skipping branches that cannot matter.
+Each node carries a window $(\alpha, \beta)$: $\alpha$ is the score the mover is already guaranteed elsewhere and $\beta$
+the score the opponent is already guaranteed. Once a move proves that the position is worth at least $\beta$, the
+opponent will never allow it, and the remaining moves need not be searched: a \textbf{cut-off}.
+
+\begin{figure}[H]
+\centering
+\begin{forest}
+for tree={circle,draw=boardgreen,very thick,minimum size=0.8cm,inner sep=1pt,font=\small,l sep=0.9cm,s sep=0.4cm,edge={thick,color=ink}}
+[$3$,fill=boardcream
+  [$3$,fill=boardcream,edge label={node[midway,left,font=\scriptsize]{move a}}
+    [3,rectangle] [5,rectangle] ]
+  [$\le 2$,fill=boardcream,edge label={node[midway,left,font=\scriptsize]{b}}
+    [2,rectangle] [?,rectangle,draw=ember,text=ember,edge={dashed,ember}] ]
+  [$\le 1$,fill=boardcream,edge label={node[midway,right,font=\scriptsize]{move c}}
+    [1,rectangle] [?,rectangle,draw=ember,text=ember,edge={dashed,ember}] ]
+]
+\end{forest}
+\caption{Max at the root, min one level below. After move a the root is guaranteed 3. In b the opponent's first
+reply already holds us to 2, so b can never beat a and its second reply (dashed) is never searched. The same in c.}
+\end{figure}
+
+\begin{idea}[: the value of move order]
+With $b$ moves per position and depth $d$, plain minimax visits about $b^d$ leaves. If the best move is always searched
+first, alpha-beta needs only about $b^{\lceil d/2\rceil} + b^{\lfloor d/2\rfloor} - 1$ (Knuth and Moore): it can search
+\emph{twice as deep} in the same time. With the worst order it saves nothing. Much of engine design is about guessing
+the best move first.
+\end{idea}
+
+\subsection{Notakto}
+In Notakto both players place X marks on several 3$\times$3 boards. A board with three in a row is dead; the player who
+kills the last board \emph{loses}. With only one symbol, very different move orders reach the same boards, which makes
+\textbf{memoisation} (a table from board to value) far more powerful than for ordinary tic-tac-toe.
+
+\begin{measured}[: two boards]
+\begin{itemize}
+  \item Plain alpha-beta, recording every visited history as the assignment requires, runs out of memory on an 8\,GB
+        machine.
+  \item Minimax memoised on the board state meets only \textbf{202,500 distinct positions} and finishes in about 4 seconds.
+  \item Value $-1$: the \textbf{second player wins} two-board Notakto with perfect play.
+\end{itemize}
+\end{measured}
+
+\begin{strategy}
+A memo table keyed on the position, not on the move history, is exactly a chess \emph{transposition table}: 1.\,e4 e5
+2.\,\N f3 and 1.\,\N f3 e5 2.\,e4 reach the same position, and it should be analysed only once.
+\end{strategy}
+
+% ================================================================ 4
+\section{Stage 3: The Mate-in-$N$ Solver}
+
+\subsection{The problem}
+A mate in $N$ is a position where the side to move can force checkmate in $N$ of its own moves whatever the opponent
+does: $2N-1$ plies (half-moves), $N$ attacking moves and $N-1$ replies. The solver does not need to understand chess
+strategy, only to prove mate, so its evaluation is a plain material count and the search stops the moment a forced
+mate is found.
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.32\textwidth}\centering
+\smallboardfen[pgfstyle=straightmove,arrow=to,linewidth=0.12em,color=boardgreen!70!black,markmoves={h6-h7}]{4r1rk/5K1b/7R/R7/8/8/8/8 w - - 0 1}\\[2pt]
+\small\textbf{Mate in 2}\\ \footnotesize 1.\,\R xh7+ \K xh7 2.\,\R h5\#
+\end{minipage}\hfill
+\begin{minipage}{0.32\textwidth}\centering
+\smallboardfen[pgfstyle=straightmove,arrow=to,linewidth=0.12em,color=boardgreen!70!black,markmoves={c3-h8}]{r1b3kr/ppp1Bp1p/1b6/n2P4/2p3q1/2Q2N2/P4PPP/RN2R1K1 w - - 1 1}\\[2pt]
+\small\textbf{Mate in 3}\\ \footnotesize 1.\,\Q xh8+ \K xh8 2.\,\B f6+ \K g8 3.\,\R e8\#
+\end{minipage}\hfill
+\begin{minipage}{0.32\textwidth}\centering
+\smallboardfen[pgfstyle=straightmove,arrow=to,linewidth=0.12em,color=boardgreen!70!black,markmoves={e7-g7}]{r1b3kr/3pR1p1/ppq4p/5P2/4Q3/B7/P5PP/5RK1 w - - 1 1}\\[2pt]
+\small\textbf{Mate in 4}\\ \footnotesize 1.\,\R xg7+ \K xg7 2.\,\Q e7+ \K g8 3.\,\Q f8+ \K h7 4.\,\Q f7\#
+\end{minipage}
+\caption{Three puzzles from the test set, each a sacrifice that strips the king. The arrows show the key move.}
+\end{figure}
+
+\subsection{How the solver searches}
+\paragraph{Iterative deepening.} Instead of searching straight to depth $2N-1$, the solver searches depth 1, then 2,
+then 3, and so on. Each iteration costs several times the previous one, so the shallow ones add little; in return they
+find short mates early and fill the transposition table with good first moves for the deeper iterations.
+
+\paragraph{Mate scores.} A mate is scored $\text{MATE} - \text{ply}$ with $\text{MATE} = 32{,}000$, so a mate closer to
+the root scores higher and the fastest mate is preferred.
+
+\paragraph{Transposition table.} $2^{22}$ entries (64\,MB) indexed by the position's 64-bit Zobrist key
+(Section~\ref{sec:tt}), each storing the score, the best move, the depth and whether the score is exact or only a
+bound. Mate scores are stored relative to the node (``mate in 3 from here'') rather than to the root, so a mate found
+through one move order is reused correctly when reached through another.
+
+\paragraph{Move ordering.} The move from the table first, then captures sorted by \textbf{MVV-LVA} (most valuable
+victim, least valuable attacker: \Q xQ before \Q xP, and a pawn taking a queen before a queen taking a queen), then
+promotions.
+
+\subsection{Results}
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrrrr}
+\toprule
+Puzzle set & Puzzles & Forced mate found & Same key move & ms per puzzle & Nodes per puzzle \\
+\midrule
+Mate in 2 & 351 & \textbf{351} & 351 & 0.41 & 848 \\
+Mate in 3 & 489 & \textbf{489} & 489 & 11.4 & 30{,}205 \\
+Mate in 4 & 462 & \textbf{462} & 460 & 262 & 661{,}063 \\
+\bottomrule
+\end{tabular}
+\caption{The C++ solver on the full test set.}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{mate_solver_speed.png}
+\caption{Each extra move multiplies the work by about 25: an effective branching factor near 5 per ply after pruning,
+against about 35 legal moves in a typical position.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.44\textwidth}\centering
+\smallboardfen[pgfstyle=straightmove,arrow=to,linewidth=0.12em,color=boardgreen!70!black,markmoves={f5-f6}]{r1b3kr/3pR1p1/ppq4p/5P2/4Q3/B7/P5PP/5RK1 w - - 1 1}
+\end{minipage}\hfill
+\begin{minipage}{0.52\textwidth}
+\textbf{A second solution.} The answer key gives 1.\,\R xg7+. The solver chose another first move and proved it is
+just as forced:
+
+\smallskip
+1.\,f6 \Q xf6 2.\,\R xf6 gxf6 3.\,\Q xa8 \K f8 4.\,\Q xc8\#
+
+\smallskip
+Both ``misses'' in the mate-in-4 set are alternative mates of this kind.
+\end{minipage}
+\end{figure}
+
+\begin{measured}[: what the ingredients are worth (mate in 3, 489 puzzles)]
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+Solver variant & Nodes & Time & Relative work \\
+\midrule
+Full solver & 14.8\,M & 5.0\,s & 1$\times$ \\
+Without transposition table & 31.8\,M & 7.3\,s & 2.2$\times$ \\
+Without move ordering & 412.8\,M & 148\,s & 28$\times$ \\
+Without both & 617.8\,M & 142\,s & 42$\times$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+Ordering matters far more than the table here: once the forcing sacrifice is tried first, the refutations of the other
+moves come quickly. The Python prototype (plain alpha-beta) also solves every mate in 2, at 13.5\,ms per puzzle, about
+33 times slower than the C++ version.
+\end{measured}
+
+% ================================================================ 5
+\section{Stage 4: The Classical Engine}
+The engine in \texttt{week4\_classical\_engine/engine.cpp} plays full games. Its search combines about ten techniques;
+this section explains each one, shows how it is implemented, and measures what it is worth.
+
+\subsection{Iterative deepening and the UCI conversation}
+The engine speaks UCI. A GUI sends the position and a time control; the engine deepens its search and reports after
+every completed depth. A real session in the Italian Game:
+
+\begin{codebox}[Real UCI session (Black to move after 1.\,e4 e5 2.\,\N f3 \N c6 3.\,\B c4)]
+\begin{lstlisting}
+position startpos moves e2e4 e7e5 g1f3 b8c6 f1c4
+go movetime 1500
+info depth 1 score cp 8 nodes 85 nps 85 time 0 pv g8f6
+info depth 4 score cp -24 nodes 2458 nps 2458 time 0 pv g8f6 b1c3 f8b4 c3d5
+info depth 8 score cp -14 nodes 56127 nps 4677250 time 12 pv g8f6 b1c3 f6e4 c4f7 e8f7 c3e4 d7d5 ...
+info depth 12 score cp -4 nodes 846105 nps 4524625 time 187 pv g8f6 e1g1 f6e4 c4d5 e4f6 d5c6 ...
+info depth 14 score cp -4 nodes 4267927 nps 4372876 time 976 pv g8f6 b1c3 f6e4 c3e4 d7d5 c4d3 ...
+bestmove g8f6
+\end{lstlisting}
+\end{codebox}
+
+The engine chooses 3\dots\N f6, the Two Knights Defence, and sees the game as equal ($-4$ centipawns). The \texttt{pv}
+(principal variation) is the line both sides are expected to play. Depth 14 took under one second.
+
+\subsection{Alpha-beta with move ordering}
+\label{sec:ordering}
+Section 3 showed that alpha-beta is only as good as its move order. The engine sorts the moves at every node by:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}rl>{\raggedright\arraybackslash}X@{}}
+\toprule
+Order & Move type & Why it comes early \\
+\midrule
+1 & Hash move from the transposition table & Best move from an earlier search of this position \\
+2 & Promotions & Almost always strong \\
+3 & Captures, by MVV-LVA & Winning material refutes most bad moves \\
+4 & Two killer moves per ply & Quiet moves that caused a cut-off in a sibling position \\
+5 & History heuristic & Quiet moves that often cut off anywhere, weighted by $d^2$ \\
+6 & All other moves & \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{strategy}
+A \emph{killer} is a move such as \N g5 that refuted the opponent's previous try; if it refuted one bad move it probably
+refutes the next, because many bad moves ignore the same threat. The \emph{history} table remembers which from-to
+squares have worked across the whole search, a statistical memory of good piece routes.
+\end{strategy}
+
+\subsection{Transposition table and Zobrist hashing}
+\label{sec:tt}
+\paragraph{Zobrist keys.} Each (piece, square) pair, the side to move, each castling right and each en passant file has
+a fixed random 64-bit number. The key of a position is the XOR of the numbers of everything present:
+\begin{equation}
+  Z = \bigoplus_{\text{piece } p \text{ on square } s} r_{p,s} \;\oplus\; r_{\text{side}} \;\oplus\; r_{\text{castling}} \;\oplus\; r_{\text{ep}} .
+\end{equation}
+Because $x \oplus x = 0$, a move updates the key with a few XORs: remove the piece from its old square, add it on the new
+one, flip the side to move.
+
+\paragraph{The table.} 64\,MB of 16-byte entries ($2^{22} = 4{,}194{,}304$ slots), indexed by the low bits of the key.
+The full key is stored too, so a different position landing in the same slot is recognised. Each entry carries a flag:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Flag & Meaning & The stored score ends the search here if \\
+\midrule
+EXACT & Score is the true value & always (outside PV nodes) \\
+LOWER & True value $\ge$ score (a cut-off happened) & score $\ge \beta$ \\
+UPPER & True value $\le$ score (no move beat $\alpha$) & score $\le \alpha$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Even when the stored depth is too shallow to trust the score, the stored \emph{move} is searched first, so the table
+helps move ordering as much as it saves work.
+
+\subsection{Principal variation search}
+After the first move at a node (the likely best one, thanks to ordering), PVS does not search the others with the full
+window. It only asks: \emph{is this move better than the best so far?} That question is a \textbf{null window}
+$(\alpha, \alpha+1)$, which cuts off far more often. Only if the answer is yes is the move searched again with the full
+window. This is the code, with late move reductions folded in:
+
+\begin{codebox}[From \texttt{search()} in engine.cpp]
+\begin{lstlisting}[language=C++]
+if (moveCount == 1) s = -search(b, depth-1, ply+1, -beta, -alpha);             // full window
+else {
+    s = -search(b, depth-1-red, ply+1, -alpha-1, -alpha);                     // null window, maybe reduced
+    if (s > alpha && red > 0) s = -search(b, depth-1, ply+1, -alpha-1, -alpha);  // undo the reduction
+    if (s > alpha && s < beta) s = -search(b, depth-1, ply+1, -beta, -alpha);    // full re-search
+}
+\end{lstlisting}
+\end{codebox}
+
+\subsection{Aspiration windows}
+From depth 4 the root is searched with a narrow window of $\pm 40$ centipawns around the previous score, betting that
+the score will not move much. If the result falls outside, the window is doubled on that side and the search repeated.
+At depth 10 this changes almost nothing (Section~\ref{sec:ablation}); the gain appears at greater depths, where narrow
+windows prune more.
+
+\subsection{Null-move pruning}
+\label{sec:null}
+\begin{idea}[: pass and see]
+If my position is so good that even \emph{passing}, letting the opponent move twice, still leaves me above $\beta$, a
+real move will be even better, and this branch can be cut without searching a single move.
+\end{idea}
+The engine makes a null move and searches with depth $d - 1 - R$, where $R = 2 + \lfloor d/6 \rfloor$. It is skipped in
+check, at PV nodes, near the leaves, and when the side to move has only pawns left.
+
+\begin{strategy}[: why pawn endings are excluded]
+The assumption ``moving is never worse than passing'' is false in \textbf{zugzwang}, where every legal move makes the
+position worse. Zugzwang is common in endgames with few pieces.
+\end{strategy}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.4\textwidth}\centering
+\board[pgfstyle=straightmove,arrow=to,linewidth=0.13em,color=boardgreen!70!black,markmoves={e1-f1}]{8/8/p1p5/1p5p/1P5p/8/PPP2K1p/4R1rk w - - 0 1}
+\end{minipage}\hfill
+\begin{minipage}{0.56\textwidth}
+\begin{measured}[: a classic zugzwang test]
+White to move. This standard test position has the known best move \textbf{1.\,\R f1}, which forces the rooks off
+and leaves Black's king trapped in the corner behind its own pawn.
+\begin{itemize}
+  \item \textbf{Full engine:} plays 1.\,\R e6 at depth 14, score $-345$.
+  \item \textbf{Null move switched off:} changes to \textbf{1.\,\R f1} at depth 12, score $-174$.
+\end{itemize}
+White still has a rook, so null move is allowed, and the ``pass'' hides the zugzwang. This is the price of the
+pruning measured in Section~\ref{sec:ablation}.
+\end{measured}
+\end{minipage}
+\end{figure}
+
+\subsection{Late move reductions}
+Moves sorted late are rarely best. LMR searches quiet moves from the fourth one onwards with less depth:
+\begin{equation}
+  r = 1 + [\,\text{move number} \ge 8\,] + [\,d \ge 6\,], \qquad \text{searched to depth } d - 1 - r,
+\end{equation}
+never for captures, promotions, checking moves or when in check. If a reduced move surprisingly beats $\alpha$, it is
+searched again at full depth. LMR is the largest single saving in the engine: switching it off multiplies the work by 19.
+
+\subsection{Quiescence search and the horizon effect}
+A search that stops at a fixed depth sees the world through a keyhole. If the last move searched is \Q xP, the
+evaluation counts a pawn won and misses that the queen is taken next move: the \textbf{horizon effect}.
+
+\begin{idea}[: only stop in quiet positions]
+At depth 0 the engine does not evaluate at once. It searches \emph{captures only} until no capture improves the
+position. The side to move may also ``stand pat'' (decline every capture) and take the static evaluation as a lower bound.
+\end{idea}
+
+\textbf{Delta pruning} skips captures that cannot help even in the best case: if the stand-pat score plus the captured
+piece's value plus 200 centipawns is still below $\alpha$, the capture is not searched.
+
+\begin{measured}[: quiescence on and off, 40 games at depth 6]
+Without quiescence the engine searches 40\% fewer nodes, but against the full engine it scores \textbf{1 win, 3 draws
+and 36 losses}, about $-470$ Elo. Fewer nodes, much worse chess.
+\end{measured}
+
+\subsection{Smaller details that matter}
+\begin{itemize}
+  \item \textbf{Check extension.} When in check, the depth grows by one, so forcing sequences are followed to the end.
+  \item \textbf{Mate distance pruning.} Once a mate in 3 is known, lines that could at best mate in 5 are pointless:
+        $\alpha$ and $\beta$ are clamped to $\pm(\text{MATE} - \text{ply})$.
+  \item \textbf{Draw detection.} Repetition, the fifty-move rule and insufficient material return 0 immediately.
+  \item \textbf{Clock checks.} Every 2,048 nodes the engine checks the time and abandons the search after the hard
+        limit; the best move of the last completed depth is played.
+\end{itemize}
+
+\subsection{What each technique is worth}
+\label{sec:ablation}
+The engine was rebuilt with one feature switched off at a time and asked to search 8 positions (opening, middlegame,
+tactical, rook ending and pawn ending) to depth 10.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{ablation.png}
+\caption{Nodes needed relative to the full engine (3.6\,M nodes and 1.1\,s for all 8 positions). Without any move
+ordering one position did not finish within 40\,s, so 132$\times$ is a lower bound.}
+\end{figure}
+
+\begin{strategy}[: reading the chart]
+The large factors compound: LMR alone is worth 19$\times$, null move and LMR together 291$\times$, and searching every
+move with a full window 847$\times$. All of them rely on good move ordering, which is the foundation. The two features
+that \emph{reduce} node counts when switched off, quiescence and the check extension, are not waste: they spend nodes
+to see tactics that a fixed-depth search gets wrong.
+\end{strategy}
+
+\subsection{Evaluation: the PeSTO tables}
+The classical evaluation is a \textbf{piece-square table} evaluation: every piece is worth a base value plus a bonus that
+depends on its square. PeSTO (Ronald Friederich) provides two full sets of tables, one for the middlegame and one for
+the endgame.
+
+\begin{center}
+\begin{tabular}{lcccccc}
+\toprule
+ & \sympawn & \symknight & \symbishop & \symrook & \symqueen & \symking \\
+\midrule
+Middlegame base value & 82 & 337 & 365 & 477 & 1025 & n/a \\
+Endgame base value & 94 & 281 & 297 & 512 & 936 & n/a \\
+Phase weight & 0 & 1 & 1 & 2 & 4 & 0 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{heat_king.png}
+\caption{The white king's square bonus relative to its average square. In the middlegame the king belongs behind its
+pawns on b1 or g1; in the endgame it belongs in the centre.}
+\end{figure}
+
+\paragraph{Tapered evaluation.} The game phase $p$ counts the remaining pieces (24 at the start, 0 with only kings and
+pawns) and blends the two scores smoothly, so the evaluation never jumps when a piece is traded:
+\begin{equation}
+  \text{eval} = \frac{mg \cdot p + eg \cdot (24 - p)}{24}, \qquad p = \min\Bigl(24, \sum_{\text{pieces}} w_{\text{type}}\Bigr).
+\end{equation}
+
+\begin{strategy}
+The tables turn classic advice into numbers: a knight on the rim is dim (a1 and h8 are its worst squares), rooks like
+the seventh rank, pawns gain value as they advance in the endgame, and the king hides early and fights late. The engine
+never ``knows'' these rules; they emerge from the numbers.
+\end{strategy}
+
+\subsection{Time management}
+With remaining time $t$, increment $i$ and moves to go $m$ (30 if unknown), the engine allocates
+\begin{equation}
+  T = \frac{t}{m} + 0.75\,i, \qquad \text{soft limit} = 0.6\,T, \qquad \text{hard limit} = \min(t - 30\,\text{ms},\; 2.5\,T).
+\end{equation}
+No new depth starts after the soft limit, and the search is aborted at the hard limit. In a 5 minute game with a 3
+second increment, at the first move $T = 300/30 + 2.25 = 12.25$\,s: no new depth after 7.35\,s and never more than
+30.6\,s on one move.
+
+% ================================================================ 6
+\section{Stage 5: The NNUE Engine}
+
+\subsection{From tables to a network}
+A piece-square table is linear: the score is a sum of one number per piece. It cannot say that a knight on f5 is strong
+\emph{because} it attacks a weakened king, only that f5 is a good square. A neural network can learn such interactions.
+The final engine keeps the whole search and replaces only the evaluation function.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  layer/.style={draw=boardgreen,very thick,rounded corners=2pt,fill=boardcream!60,minimum width=1.15cm,align=center,font=\small},
+  arr/.style={-{Stealth[length=2mm]},thick}]
+  \node[layer,minimum height=3.2cm] (inw) at (0,2.0) {768\\[2pt]\scriptsize White's\\\scriptsize view};
+  \node[layer,minimum height=3.2cm] (inb) at (0,-2.0) {768\\[2pt]\scriptsize Black's\\\scriptsize view};
+  \node[layer,minimum height=2.4cm,fill=seablue!12,draw=seablue] (aw) at (3.3,2.0) {256\\[2pt]\scriptsize acc.};
+  \node[layer,minimum height=2.4cm,fill=seablue!12,draw=seablue] (ab) at (3.3,-2.0) {256\\[2pt]\scriptsize acc.};
+  \node[layer,minimum height=1.1cm,fill=white] (cw) at (5.7,2.0) {CReLU};
+  \node[layer,minimum height=1.1cm,fill=white] (cb) at (5.7,-2.0) {CReLU};
+  \node[layer,minimum height=5.2cm,fill=ember!10,draw=ember] (cat) at (8.2,0) {512\\[2pt]\scriptsize side to\\\scriptsize move\\\scriptsize first};
+  \node[layer,minimum height=1.0cm,fill=ember!25,draw=ember] (out) at (10.6,0) {1\\\scriptsize cp};
+  \draw[arr] (inw) -- node[above,font=\scriptsize]{$W_0, b_0$} (aw);
+  \draw[arr] (inb) -- node[above,font=\scriptsize]{$W_0, b_0$} (ab);
+  \draw[arr] (aw) -- (cw); \draw[arr] (ab) -- (cb);
+  \draw[arr] (cw) -- (cat); \draw[arr] (cb) -- (cat);
+  \draw[arr] (cat) -- node[above,font=\scriptsize]{$W_1, b_1$} (out);
+  \node[font=\scriptsize,align=center,text=ink!70] at (1.65,0) {one set of\\weights for\\both views};
+\end{tikzpicture}
+\caption{The network: two views of the board share one input layer; their activations are clipped to $[0,1]$; the
+output layer sees the side to move's half first.}
+\end{figure}
+
+\subsection{Inputs and perspectives}
+The input is 768 binary features, one for each (colour, piece type, square) combination, set to 1 if that piece stands
+there. The board is encoded twice: from White's view, and from Black's view, which mirrors the board vertically and
+swaps the colours:
+\begin{equation}
+  f(\text{colour}, \text{type}, \text{square}) = 384\cdot\text{colour} + 64\cdot\text{type} + \text{square},
+  \qquad \text{Black's view: } \text{square} \oplus 56,\;\; \text{colour} \oplus 1 .
+\end{equation}
+Here $\text{square} \oplus 56$ flips the rank (a1 $\leftrightarrow$ a8). Sharing the weights between the two views halves
+the parameter count and makes the network colour-symmetric by construction.
+
+\subsection{The forward pass}
+\begin{equation}
+  a^{(p)} = b_0 + \sum_{f \in F^{(p)}} W_0[f], \qquad
+  y = b_1 + \sum_{h=1}^{256} W_1[h]\;\mathrm{CReLU}\bigl(a^{(\text{stm})}_h\bigr) + \sum_{h=1}^{256} W_1[256 + h]\;\mathrm{CReLU}\bigl(a^{(\text{opp})}_h\bigr)
+\end{equation}
+with $\mathrm{CReLU}(x) = \min(\max(x, 0), 1)$. Because the input is sparse and binary, the first layer is not a matrix
+product: it is the sum of one column of $W_0$ for each piece on the board, at most 32 columns.
+
+\begin{center}
+\begin{tabular}{lrr}
+\toprule
+Parameter & Shape & Count \\
+\midrule
+$W_0$ & $768 \times 256$ & 196,608 \\
+$b_0$ & 256 & 256 \\
+$W_1$ & 512 & 512 \\
+$b_1$ & 1 & 1 \\
+\midrule
+Total & & \textbf{197,377} (789\,KB as 32-bit floats) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{What the network has learned}
+To see what the network values, a white knight was placed on each empty square of the starting position (with the two
+white knights removed) and the network's evaluation recorded, next to the hand-written PeSTO table:
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{heat_knight.png}
+\caption{Centipawns relative to the average square. Both agree that the rim is poor and advanced central squares are
+good. The network especially likes d6 and g6, deep in the opponent's camp: from d6 a knight hits c8, e8 and f7, and
+from g6 it hits e7, f8 and h8.}
+\label{fig:knightheat}
+\end{figure}
+
+\subsection{The cost: why ``efficiently updatable'' matters}
+\begin{idea}[: the accumulator trick]
+A move changes only two to four input features (a piece leaves one square and arrives on another, plus a capture or
+castling). So the 256-number accumulator can be \emph{updated}: subtract the old feature's column of $W_0$ and add the
+new one. That costs about $4 \times 256$ additions instead of up to $32 \times 256$, and it is the ``EU'' in NNUE.
+\end{idea}
+
+This engine rebuilds both accumulators from scratch at every evaluated node: up to $2 \times 32 \times 256 \approx
+16{,}000$ additions plus a 512-term dot product, against a few dozen table lookups for PeSTO.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{engine_speed.png}
+\caption{The price of recomputing: 13 to 19 times fewer positions per second in the opening and middlegame. In the pawn
+endgame, with few pieces to add up, the gap shrinks to about 6 times.}
+\end{figure}
+
+% ================================================================ 7
+\section{Head to Head: NNUE against PeSTO}
+
+\subsection{Match results}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{match_results.png}
+\caption{40 games per match (equal time: first run). At equal depth both engines search the same tree, so the match
+measures only evaluation quality. At equal time the faster engine searches much deeper.}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lccccc}
+\toprule
+Condition & NNUE wins & Draws & NNUE losses & Score & Elo (95\% interval) \\
+\midrule
+Equal depth, 6 plies (40 games) & 15 & 7 & 18 & 0.463 & $-26$ \;($-129$ to $+73$) \\
+Equal time, 0.1\,s per move, run 1 & 0 & 3 & 37 & 0.038 & $-564$ \\
+Equal time, 0.1\,s per move, run 2 & 3 & 5 & 32 & 0.138 & $-319$ \\
+Equal time, both runs (80 games) & 3 & 8 & 69 & 0.088 & $-407$ \;($-571$ to $-317$) \\
+\bottomrule
+\end{tabular}
+\caption{Intervals from the per-game score variance. Fixed-depth games repeat exactly (a second run gave the same 15,
+7, 18); timed games vary because the depth reached depends on the clock.}
+\end{table}
+
+\begin{strategy}[: what the matches say together]
+The network judges positions as well as a carefully tuned hand-made table, without being told a single chess rule. It
+loses at equal time only because it is slow. With incremental accumulator updates the speed gap would mostly close, and
+the network's ability to learn interactions between pieces would start to pay.
+\end{strategy}
+
+\subsection{An annotated game: NNUE wins with a mating attack}
+\textbf{NNUE (White) vs Classical (Black)}, depth 6 each, Italian Game, 1-0.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{eval_graph.png}
+\caption{Both engines' evaluation of every position of the game, analysed afterwards (classical at depth 11, NNUE at
+depth 8). The NNUE side saw its advantage earlier and more clearly.}
+\end{figure}
+
+\noindent 1.\,e4 e5 2.\,\N f3 \N c6 3.\,\B c4 \N f6 4.\,d3 \B d6 5.\,a3 O-O 6.\,O-O \N d4 7.\,\N xd4 exd4 8.\,a4 \B e5?
+9.\,f4 d6 10.\,fxe5 \B g4 11.\,\Q e1 dxe5
+
+\smallskip
+The decisive moment came early. After 8\dots\B e5 the bishop has no retreat once 9.\,f4 attacks it, and Black
+gives it up for a pawn. Both engines' evaluations jump by 1.5 to 2 pawns at this point.
+
+\noindent 12.\,\B g5 \R c8 13.\,\B xf6 gxf6
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.4\textwidth}\centering
+\board[pgfstyle=color,color=ember,opacity=0.35,markfields={g8,f6,f7,h7}]{2rq1rk1/ppp2p1p/5p2/4p3/P1BpP1b1/3P4/1PP3PP/RN2QRK1 w - - 0 14}
+\end{minipage}\hfill
+\begin{minipage}{0.56\textwidth}
+\textbf{After 13\dots gxf6.} White is a piece up for a pawn, and the exchange on f6 has also broken Black's
+kingside: doubled f-pawns, an open g-file and no pawn shield in front of the king (highlighted). Evaluation: $+5.9$
+(classical), $+4.9$ (NNUE).
+\end{minipage}
+\end{figure}
+
+\noindent 14.\,\Q g3 \Q d7 15.\,h3 h5 16.\,a5 b5 17.\,\B b3 \K h7 18.\,hxg4
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.4\textwidth}\centering
+\board[pgfstyle=straightmove,arrow=to,linewidth=0.13em,color=boardgreen!70!black,markmoves={h3-g4}]{2r2r2/p1pq1p1k/5p2/Pp2p2p/3pP1P1/1B1P2Q1/1PP3P1/RN3RK1 b - - 0 18}
+\end{minipage}\hfill
+\begin{minipage}{0.56\textwidth}
+\textbf{After 18.\,hxg4.} The bishop left on g4 falls too: White is now two pieces up for a pawn. Black trades
+queens (18\dots\Q xg4 19.\,\Q f3 \Q xf3 20.\,\R xf3), which removes White's strongest attacker but not the weaknesses.
+The white rooks move to the open g- and h-files.
+\end{minipage}
+\end{figure}
+
+\noindent 18\dots\Q xg4 19.\,\Q f3 \Q xf3 20.\,\R xf3 \K g7 21.\,\R g3+ \K h7 22.\,\K f2 a6 23.\,\R h3 \K g6 24.\,c3 c5
+25.\,cxd4 cxd4 26.\,\N d2 b4 27.\,\N c4 \K g5 28.\,\R g3+ \K h6 29.\,\N d6 \R a8 30.\,\N f5+ \K h7 31.\,\R h1 \R ad8
+32.\,\R xh5\#
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.4\textwidth}\centering
+\board[showmover=false,pgfstyle=color,color=ember,opacity=0.5,markfields={h7}]{3r1r2/5p1k/p4p2/P3pN1R/1p1pP3/1B1P2R1/1P3KP1/8 b - - 0 32}
+\end{minipage}\hfill
+\begin{minipage}{0.56\textwidth}
+\textbf{Final position.} The rook on h5 gives check along the h-file; the knight on f5 covers g7 and h6, and the rook
+on g3 covers g8 and g6. Rook, rook and knight together leave the king no square. Both engines had seen the mate
+coming three moves earlier.
+\end{minipage}
+\end{figure}
+
+\subsection{A second game: the network as Black}
+\textbf{Classical (White) vs NNUE (Black)}, depth 6 each, Symmetrical English, 0-1.
+
+\noindent 1.\,c4 c5 2.\,\N f3 \N c6 3.\,\N c3 \N f6 4.\,e4 e6 5.\,d3 a6 6.\,\B e2 \B e7 7.\,O-O O-O 8.\,h3 d5 9.\,e5 \N e8
+10.\,\B f4 h6 11.\,cxd5 exd5 12.\,\Q d2 d4 13.\,\N e4 a5 14.\,\R ac1 b6 15.\,\R cd1 a4 16.\,\Q c2 \R a7 17.\,a3 \B b7
+18.\,\N g3 g5 19.\,\B d2 \N g7 20.\,\R fe1 h5 21.\,\R f1 g4 22.\,hxg4 hxg4
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.4\textwidth}\centering
+\board[pgfstyle=straightmove,arrow=to,linewidth=0.13em,color=boardgreen!70!black,markmoves={h5-g4}]{3q1rk1/rb2bpn1/1pn5/2p1P3/p2p2p1/P2P1NN1/1PQBBPP1/3R1RK1 w - - 0 23}
+\end{minipage}\hfill
+\begin{minipage}{0.56\textwidth}
+\textbf{After 22\dots hxg4.} Black has thrown the g- and h-pawns at White's castled king. Opening files in front of
+one's own king looks risky; it works here because Black's pieces arrive first: \dots\N xe5, then the f-pawn
+marches \dots f5, \dots f4, \dots f3.
+\end{minipage}
+\end{figure}
+
+\noindent 23.\,\N h2 \N xe5 24.\,\N xg4 \N xg4 25.\,\B xg4 f5 26.\,\B h3 f4 27.\,\N e2 f3 28.\,\N f4 \B c6 29.\,\N g6 \R f6
+30.\,\N xe7+ \R xe7 31.\,\B g5 \R e2 32.\,\B xf6 \Q xf6 33.\,\R d2 fxg2 34.\,\B xg2 \Q g5 35.\,\Q c4+ \K h8 36.\,\Q d5
+\B xd5 37.\,\R xe2 \Q xg2\#
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.4\textwidth}\centering
+\board[showmover=false,pgfstyle=color,color=ember,opacity=0.5,markfields={g1}]{7k/6n1/1p6/2pb4/p2p4/P2P4/1P2RPq1/5RK1 w - - 0 38}
+\end{minipage}\hfill
+\begin{minipage}{0.56\textwidth}
+\textbf{Final position.} The pawn storm ended with \dots fxg2. Black gave up a rook for a bishop on f6 to keep the
+attack going, and the bishop on d5, on the long diagonal, supports \Q xg2\#.
+\end{minipage}
+\end{figure}
+
+% ================================================================ 8
+\section{Lessons and Next Steps}
+
+\subsection{What worked}
+\begin{itemize}
+  \item \textbf{Build in stages.} Every stage reused the last: negamax from Stage 1, alpha-beta from Stage 2, the
+        transposition table from Stage 3. The final engine is the mate solver with better ordering, pruning and evaluation.
+  \item \textbf{Ordering is the foundation.} Every pruning technique depends on searching the best move first.
+  \item \textbf{Measure, do not guess.} The ablation study showed which techniques carry the engine (LMR, null move,
+        ordering) and which matter only at greater depth (aspiration windows).
+  \item \textbf{Keep evaluation separate from search.} Swapping PeSTO for NNUE changed one function, which made a clean
+        experiment possible.
+\end{itemize}
+
+\subsection{Next steps}
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{3.6cm}@{}}
+\toprule
+Idea & What it would change & Expected gain \\
+\midrule
+Incremental accumulator & Update the accumulator in make and unmake instead of rebuilding it & Most of the 13 to 19$\times$ speed gap \\
+Quantised SIMD inference & 16-bit integer weights, AVX2 vector sums & A further 2 to 4$\times$ \\
+Self-play training & Train a network on the engine's own games (the course's reinforcement learning stage) & A stronger network of its own \\
+Static exchange evaluation & Skip captures that lose material in quiescence & Fewer wasted nodes \\
+Lazy SMP & Several threads sharing one transposition table & Uses every CPU core \\
+SPRT testing & A statistical stopping rule for every change & Reliable progress \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% ================================================================ APPENDIX
+\appendix
+\section{Reproducing Everything}
+\begin{codebox}[Build and run]
+\begin{lstlisting}
+make                                   # build/mate_solver, build/deepchess_classical, build/deepchess_nnue
+cd week3_mate_solver && ../build/mate_solver puzzles/mate_in_3.json 5
+python tools/run_match.py --engine-a build/deepchess_nnue --engine-b build/deepchess_classical --depth 6 --pgn games.pgn
+python tools/run_match.py --engine-a build/deepchess_nnue --engine-b build/deepchess_classical --movetime 100
+\end{lstlisting}
+\end{codebox}
+All measurements: \texttt{g++ -O2 -std=c++17}, one thread per engine, a 2 core Linux machine. Match openings: Ruy Lopez,
+Italian, Sicilian (open and closed), French, Caro-Kann, Pirc, Scandinavian, Queen's Gambit (declined and accepted),
+Slav, King's Indian, Nimzo-Indian, Queen's Indian, Dutch, English (two lines), R\'eti, King's Gambit and Modern Defence.
+
+\section{Glossary}
+\begin{multicols}{2}
+\small
+\begin{description}[leftmargin=0pt,itemsep=3pt]
+\item[Ply] One move by one side (a half-move).
+\item[Node] One position visited by the search.
+\item[Centipawn (cp)] One hundredth of a pawn; the unit of evaluation.
+\item[PV] Principal variation: the line the engine expects.
+\item[Cut-off] Stopping the search of a node because the opponent would never allow it.
+\item[Fail high, fail low] A score at or above $\beta$, at or below $\alpha$.
+\item[Horizon effect] Misjudging a position because a consequence lies just beyond the search depth.
+\item[Zugzwang] A position where every move makes things worse.
+\item[Transposition] The same position reached by different move orders.
+\item[MVV-LVA] Most valuable victim, least valuable attacker: the order for captures.
+\item[Tapered evaluation] Blending middlegame and endgame scores by game phase.
+\item[NNUE] Efficiently updatable neural network evaluation.
+\item[UCI] Universal Chess Interface, the text protocol between engines and GUIs.
+\item[Elo] Rating scale on which 400 points means a 10 to 1 score ratio.
+\end{description}
+\end{multicols}
+
+\section*{References}
+\addcontentsline{toc}{section}{References}
+\begin{enumerate}[label={[\arabic*]},leftmargin=*]
+\item S.~Nath, \emph{CS 217: Artificial Intelligence and Machine Learning}, lectures 19 to 21, IIT Bombay, 2024.
+\item D.~E.~Knuth and R.~W.~Moore, \emph{An analysis of alpha-beta pruning}, Artificial Intelligence 6(4), 1975.
+\item A.~L.~Zobrist, \emph{A new hashing method with application for game playing}, Technical Report 88, University of Wisconsin, 1970.
+\item Y.~Nasu, \emph{Efficiently Updatable Neural-Network-based Evaluation Functions for Computer Shogi}, 2018.
+\item R.~Friederich, \emph{PeSTO's Evaluation Function}, Chess Programming Wiki.
+\item Disservin, \emph{chess-library}, \url{https://github.com/Disservin/chess-library} (MIT licence).
+\item Chess Programming Wiki: Principal Variation Search, Null Move Pruning, Late Move Reductions, Quiescence Search,
+      Aspiration Windows, \url{https://www.chessprogramming.org}.
+\end{enumerate}
+
+\end{document}
